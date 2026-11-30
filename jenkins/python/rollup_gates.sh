@@ -1,6 +1,5 @@
-# You need JQ!!!
-
 #!/usr/bin/env bash
+# You need JQ!!!
 set -euo pipefail
 
 # Inputs

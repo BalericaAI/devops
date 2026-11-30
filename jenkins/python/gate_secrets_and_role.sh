@@ -48,6 +48,12 @@ json_escape() {
 
 have_cmd() { command -v "$1" >/dev/null 2>&1; }
 
+# Toggles are interpolated unquoted into JSON; anything but true becomes false
+# so a typo like REQUIRE_ROTATION=yes cannot produce invalid JSON.
+json_bool() {
+  case "${1,,}" in true) echo true ;; *) echo false ;; esac
+}
+
 failures=()
 warnings=()
 details=()
@@ -137,7 +143,10 @@ if [[ "$CHECK_SECRET_POLICY_WILDCARD" == "true" ]]; then
   if [[ -z "$policy" || "$policy" == "None" ]]; then
     add_detail "PASS: no resource policy found (OK) or not applicable ($SECRET_ID)."
   else
-    if echo "$policy" | grep -q '"Principal":"\*"' ; then
+    # Strip whitespace so '"Principal": "*"' and '"Principal": {"AWS": "*"}'
+    # are both caught, not only the exact compact form.
+    compact_policy="$(echo "$policy" | tr -d '[:space:]')"
+    if echo "$compact_policy" | grep -Eq '"Principal":"\*"|"Principal":\{"AWS":"\*"\}|"AWS":\[?"\*"' ; then
       add_failure "FAIL: secret resource policy allows wildcard Principal=\"*\" ($SECRET_ID)."
     else
       add_detail "PASS: secret resource policy does not show wildcard Principal (basic check) ($SECRET_ID)."
@@ -298,9 +307,9 @@ cat > "$OUT_JSON" <<EOF
   "resolved_role_name": "$(echo "${resolved_role:-}" | json_escape)",
   "caller_arn": "$(echo "${caller_arn:-}" | json_escape)",
   "toggles": {
-    "require_rotation": $REQUIRE_ROTATION,
-    "check_secret_policy_wildcard": $CHECK_SECRET_POLICY_WILDCARD,
-    "check_secret_value_read": $CHECK_SECRET_VALUE_READ
+    "require_rotation": $(json_bool "$REQUIRE_ROTATION"),
+    "check_secret_policy_wildcard": $(json_bool "$CHECK_SECRET_POLICY_WILDCARD"),
+    "check_secret_value_read": $(json_bool "$CHECK_SECRET_VALUE_READ")
   },
   "status": "$(echo "$status" | json_escape)",
   "exit_code": $exit_code,

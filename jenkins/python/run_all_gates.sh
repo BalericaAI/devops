@@ -82,9 +82,12 @@ fi
 chmod +x ./gate_secrets_and_role.sh ./gate_network_db.sh || true
 
 # Run Gate 1
+# NOTE: the child gates read OUT_JSON (not OUT_JSON_1/OUT_JSON_2), so each
+# child must be given its own OUT_JSON or they both write the default
+# gate_result.json and this script then overwrites it with the combined JSON.
 echo "=== Running Gate 1/2: secrets_and_role ==="
 set +e
-OUT_JSON_1="gate_secrets_and_role.json" \
+OUT_JSON="gate_secrets_and_role.json" \
 REGION="$REGION" INSTANCE_ID="$INSTANCE_ID" SECRET_ID="$SECRET_ID" \
 REQUIRE_ROTATION="$REQUIRE_ROTATION" \
 CHECK_SECRET_POLICY_WILDCARD="$CHECK_SECRET_POLICY_WILDCARD" \
@@ -97,7 +100,7 @@ set -e
 # Run Gate 2
 echo "=== Running Gate 2/2: network_db ==="
 set +e
-OUT_JSON_2="gate_network_db.json" \
+OUT_JSON="gate_network_db.json" \
 REGION="$REGION" INSTANCE_ID="$INSTANCE_ID" DB_ID="$DB_ID" \
 CHECK_PRIVATE_SUBNETS="$CHECK_PRIVATE_SUBNETS" \
 ./gate_network_db.sh
@@ -133,7 +136,7 @@ last_seen_utc="$ts_now"
 
 if [[ "$overall_status" == "FAIL" ]]; then
   if [[ -f "$STATE_FILE" ]]; then
-    first_seen_utc="$(cat "$STATE_FILE" | tr -d '\n' || true)"
+    first_seen_utc="$(tr -d '\n' < "$STATE_FILE" || true)"
   fi
   if [[ -z "$first_seen_utc" ]]; then
     first_seen_utc="$ts_now"
@@ -225,7 +228,7 @@ cat > "$PR_COMMENT_MD" <<EOF
 
 **Next action**
 - If **RED**: fix the failures listed inside each gate JSON and rerun the pipeline.
-- If **YELLOW**: it passes, but warnings indicate “works by accident.” Stabilize it.
+- If **YELLOW**: it passes, but warnings indicate "works by accident." Stabilize it.
 - If **GREEN**: merge with confidence.
 EOF
 
