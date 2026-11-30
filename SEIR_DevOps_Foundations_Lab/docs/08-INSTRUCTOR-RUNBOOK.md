@@ -6,7 +6,7 @@
 
 1. Review this package before releasing; all cloud write operations are excluded. Run `python -m pytest -v` locally. Confirm students have repo read/clone and Actions usage rights.
 2. Choose classroom distribution: GitHub template repository or pre-provisioned individual student repositories. **Do not have 100 students push personal exercises to one main branch.** Each learner should use a dedicated repo/branch with explicit permission boundaries.
-3. Review `github/AWS-PREREQUISITES.md`, `github/GCP-PREREQUISITES.md`, and earlier `github/README (2).md`. This curriculum expands those foundations without replacing sibling ADO/Harness/Jenkins work.
+3. Review `github/AWS-PREREQUISITES.md`, `github/GCP-PREREQUISITES.md`, and earlier `github/README.md`. This curriculum expands those foundations without replacing sibling ADO/Harness/Jenkins work.
 4. Confirm GitHub Actions enabled and repository Actions policy permits checked-out action versions.
 5. In the first class, demonstrate save → stage → commit → push → run; deliberately stop after commit to show no remote activity. Then push and watch the automatic job.
 6. Ask each student to use a private teaching repo if feasible, but note account Actions billing/quotas, organizational controls, and required check availability can vary.

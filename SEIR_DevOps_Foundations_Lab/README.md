@@ -74,7 +74,7 @@ The workflow has **no cloud jobs on pull requests**, and both cloud jobs are off
 
 ## Relationship to existing BalericaAI/devops repository
 
-The current repository already has `github/AWS-PREREQUISITES.md`, `github/GCP-PREREQUISITES.md`, and `github/README (2).md`, plus `ado/`, `harnessai/`, `jenkins/`. Those older documents remain useful reference material. This independent foundations project adds a root workflow, a runnable test fixture, and a more extensive student-oriented sequence; it does not replace those platform introductions.
+The current repository already has `github/AWS-PREREQUISITES.md`, `github/GCP-PREREQUISITES.md`, and `github/README.md`, plus `ado/`, `harnessai/`, `jenkins/`. Those older documents remain useful reference material. This independent foundations project adds a root workflow, a runnable test fixture, and a more extensive student-oriented sequence; it does not replace those platform introductions.
 
 ## Policy
 
