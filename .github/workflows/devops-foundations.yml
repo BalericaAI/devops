@@ -1,0 +1,49 @@
+# SEIR DevOps Foundations — instructor repository CI.
+#
+# This repository keeps the lab fixture in SEIR_DevOps_Foundations_Lab/, so
+# this workflow runs the same Python CI the students see, pointed at that
+# folder. Students: do NOT copy this file. Your copy ships inside the lab at
+# SEIR_DevOps_Foundations_Lab/.github/workflows/devops-foundations.yml and
+# must sit at .github/workflows/devops-foundations.yml in YOUR repository
+# root, where app.py and tests/ also live.
+name: SEIR DevOps Foundations
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: SEIR_DevOps_Foundations_Lab
+
+jobs:
+  test:
+    name: Python CI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact commit under test
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify Python syntax
+        run: python -m compileall -q .
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m pytest -v

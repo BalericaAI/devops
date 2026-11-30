@@ -1,0 +1,112 @@
+# SEIR DevOps Foundations — student lab workflow.
+#
+# Copy this file to `.github/workflows/devops-foundations.yml` at the ROOT of
+# your own lab repository (it lands there automatically if you copy the whole
+# SEIR_DevOps_Foundations_Lab contents into your repository root).
+#
+# Baseline: the `test` job runs on every push/PR to main. The AWS/GCP identity
+# jobs stay SKIPPED until you set the opt-in repository variables described in
+# docs/04-AWS-OIDC.md and docs/05-GCP-WIF.md. Cloud jobs never run on pull
+# requests, so untrusted PR code cannot reach cloud credentials.
+name: SEIR DevOps Foundations
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python CI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact commit under test
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify Python syntax
+        run: python -m compileall -q .
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m pytest -v
+
+  aws-identity:
+    name: AWS OIDC identity check (optional)
+    needs: [test]
+    # Two protections: never on pull requests, and only when the repository
+    # variable ENABLE_AWS_OIDC is exactly the string 'true'.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_OIDC == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Request short-lived AWS credentials (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Verify the assumed AWS identity
+        env:
+          EXPECTED_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+        run: |
+          aws sts get-caller-identity
+          ACTUAL_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          if [ "$ACTUAL_ACCOUNT_ID" != "$EXPECTED_ACCOUNT_ID" ]; then
+            echo "FAIL: authenticated to AWS account $ACTUAL_ACCOUNT_ID, expected $EXPECTED_ACCOUNT_ID. Stop; do not deploy." >&2
+            exit 1
+          fi
+          echo "PASS: short-lived credentials issued for the expected AWS account. No deployment performed."
+
+  gcp-identity:
+    name: GCP WIF identity check (optional)
+    needs: [test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ENABLE_GCP_WIF == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      # Checkout comes before authentication (see docs/05-GCP-WIF.md).
+      - name: Check out the exact commit under test
+        uses: actions/checkout@v5
+
+      - name: Authenticate through Workload Identity Federation (no JSON key)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Verify the federated GCP identity and project
+        env:
+          EXPECTED_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          EXPECTED_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          gcloud auth list
+          ACTIVE_ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
+          if [ "$ACTIVE_ACCOUNT" != "$EXPECTED_SERVICE_ACCOUNT" ]; then
+            echo "FAIL: active identity is '$ACTIVE_ACCOUNT', expected '$EXPECTED_SERVICE_ACCOUNT'." >&2
+            exit 1
+          fi
+          gcloud config set project "$EXPECTED_PROJECT_ID" --quiet
+          echo "PASS: federated identity impersonated the expected service account for project '$EXPECTED_PROJECT_ID'. No deployment performed."
