@@ -21,9 +21,21 @@ def load_policy(policy_path: Path) -> Dict[str, Any]:
     txt = policy_path.read_text(encoding="utf-8")
     try:
         import yaml  # type: ignore
-        return yaml.safe_load(txt)
-    except Exception:
+    except ImportError:
+        yaml = None
+    if yaml is not None:
+        try:
+            return yaml.safe_load(txt)
+        except yaml.YAMLError:
+            pass
+    try:
         return json.loads(txt)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(
+            f"ERROR: could not parse policy file '{policy_path}'. "
+            "For YAML policies install PyYAML (pip install pyyaml); "
+            f"otherwise provide valid JSON. Parser said: {exc}"
+        )
 
 def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
